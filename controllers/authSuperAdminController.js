@@ -5,6 +5,32 @@ const { User } = require("../models");
 
 require("dotenv").config();
 
+// ✅ Sécurité : JWT_SECRET doit être défini dans les variables d'environnement
+const getJWTSecret = () => {
+  const secret = process.env.JWT_SECRET;
+  const isProduction = process.env.NODE_ENV === 'production';
+  
+  if (!secret) {
+    if (isProduction) {
+      throw new Error('JWT_SECRET doit être défini dans .env pour la production');
+    }
+    console.warn('⚠️  ATTENTION: JWT_SECRET non défini. Utilisation d\'un secret temporaire pour le développement.');
+    console.warn('⚠️  Pour la production, définissez JWT_SECRET dans .env (min 32 caractères)');
+    return 'temporary_dev_secret_change_in_production_min_32_chars';
+  }
+  
+  if (secret.length < 32) {
+    if (isProduction) {
+      throw new Error('JWT_SECRET doit contenir au moins 32 caractères pour la production');
+    }
+    console.warn('⚠️  ATTENTION: JWT_SECRET trop court. Utilisez au moins 32 caractères en production.');
+  }
+  
+  return secret;
+};
+
+const JWT_SECRET = getJWTSecret();
+
 // 🧩 Inscription d’un super admin
 exports.registerSuperAdmin = async (req, res) => {
   try {
@@ -67,7 +93,7 @@ exports.loginSuperAdmin = async (req, res) => {
     // Génère un token JWT
     const token = jwt.sign(
       { id: user.id, role: user.role },
-      process.env.JWT_SECRET,
+      JWT_SECRET,
       { expiresIn: "7d" }
     );
 

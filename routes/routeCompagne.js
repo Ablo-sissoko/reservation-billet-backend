@@ -14,6 +14,11 @@ router.post(
 // ✅ Connexion compagnie
 router.post('/login', compagnieController.login);
 
+// 🔹 Mot de passe oublié - COMPAGNIE
+const authController = require('../controllers/authController');
+router.post('/forgot-password', authController.forgotPasswordCompagnie);
+router.post('/reset-password', authController.resetPasswordCompagnie);
+
 // ✅ Récupérer toutes les compagnies (public)
 router.get('/', compagnieController.getAllCompagnies);
 

@@ -6,7 +6,31 @@ const path = require("path");
 const fs = require("fs");
 
 
-const JWT_SECRET = process.env.JWT_SECRET || 'secret_key';
+// ✅ Sécurité : JWT_SECRET doit être défini dans les variables d'environnement
+const getJWTSecret = () => {
+  const secret = process.env.JWT_SECRET;
+  const isProduction = process.env.NODE_ENV === 'production';
+  
+  if (!secret) {
+    if (isProduction) {
+      throw new Error('JWT_SECRET doit être défini dans .env pour la production');
+    }
+    console.warn('⚠️  ATTENTION: JWT_SECRET non défini. Utilisation d\'un secret temporaire pour le développement.');
+    console.warn('⚠️  Pour la production, définissez JWT_SECRET dans .env (min 32 caractères)');
+    return 'temporary_dev_secret_change_in_production_min_32_chars';
+  }
+  
+  if (secret.length < 32) {
+    if (isProduction) {
+      throw new Error('JWT_SECRET doit contenir au moins 32 caractères pour la production');
+    }
+    console.warn('⚠️  ATTENTION: JWT_SECRET trop court. Utilisez au moins 32 caractères en production.');
+  }
+  
+  return secret;
+};
+
+const JWT_SECRET = getJWTSecret();
 const JWT_EXPIRES_IN = '7d'; // durée de validité du token
 
 module.exports = {
@@ -54,8 +78,8 @@ module.exports = {
       const user = await User.findOne({ where: { telephone } });
       if (!user) return res.status(404).json({ message: 'Utilisateur non trouvé.' });
 
-      const userPassword = user.mot_de_passe
-      console.log('user.mot_de_passe:', user.mot_de_passe);
+      const userPassword = user.mot_de_passe;
+      // ✅ Sécurité : Ne pas logger les mots de passe
 
 
 
@@ -216,7 +240,34 @@ async deleteUser(req, res) {
   }
 },
 
+// Changer le mot de passe
+async changePassword(req, res) {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const user = await User.findByPk(req.user.id);
+    
+    if (!user) {
+      return res.status(404).json({ message: "Utilisateur non trouvé" });
+    }
 
+    // Vérifier le mot de passe actuel
+    const isMatch = await bcrypt.compare(currentPassword, user.mot_de_passe);
+    if (!isMatch) {
+      return res.status(401).json({ message: "Mot de passe actuel incorrect" });
+    }
+
+    // Hacher le nouveau mot de passe
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    
+    // Mettre à jour
+    await user.update({ mot_de_passe: hashedPassword });
+
+    return res.status(200).json({ message: "Mot de passe mis à jour avec succès" });
+  } catch (error) {
+    console.error('Erreur changePassword:', error);
+    return res.status(500).json({ message: "Erreur lors du changement de mot de passe", error: error.message });
+  }
+},
 
 };
 
